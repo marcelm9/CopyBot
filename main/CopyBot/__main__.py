@@ -7,6 +7,36 @@ parser = argparse.ArgumentParser()
 parser.add_argument("files", nargs="+")
 args = parser.parse_args()
 
+
+def end():
+    print("Done")
+    exit()
+
+
+if len(args.files) == 1 and os.path.isdir(args.files[0]):
+    text = ""
+
+    def print_directory_tree(path, depth=0):
+        global text
+        if path.endswith("/"):
+            path = path[:-1]
+
+        scan = os.scandir(path)
+        directory_name = os.path.basename(path)
+        print(" " * depth * 2 + directory_name + "/")
+        text += " " * depth * 2 + directory_name + "/\n"
+        for entry in scan:
+            if entry.is_dir():
+                print_directory_tree(entry.path, depth + 1)
+            else:
+                print(" " * (depth + 1) * 2 + entry.name)
+                text += " " * (depth + 1) * 2 + entry.name + "\n"
+
+    print_directory_tree(args.files[0])
+
+    pyperclip.copy(text)
+    end()
+
 text = ""
 
 for file in args.files:
@@ -23,3 +53,4 @@ for file in args.files:
     print("Copied " + file)
 
 pyperclip.copy(text)
+end()
