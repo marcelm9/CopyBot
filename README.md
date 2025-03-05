@@ -1,0 +1,1 @@
+tool for copying contents of files for AI requests
