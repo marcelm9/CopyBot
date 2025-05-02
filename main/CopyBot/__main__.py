@@ -26,7 +26,12 @@ if len(args.files) == 1 and os.path.isdir(args.files[0]):
         print(" " * depth * 2 + directory_name + "/")
         text += " " * depth * 2 + directory_name + "/\n"
         for entry in scan:
-            if entry.is_dir() and not entry.name.startswith(".") and not entry.name == "node_modules":
+            if (
+                entry.is_dir()
+                and not entry.name.startswith(".")
+                and not entry.name == "node_modules"
+                and not entry.name == "__pycache__"
+            ):
                 print_directory_tree(entry.path, depth + 1)
             else:
                 print(" " * (depth + 1) * 2 + entry.name)
