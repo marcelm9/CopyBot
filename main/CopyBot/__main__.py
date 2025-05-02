@@ -34,8 +34,9 @@ if len(args.files) == 1 and os.path.isdir(args.files[0]):
             ):
                 print_directory_tree(entry.path, depth + 1)
             else:
-                print(" " * (depth + 1) * 2 + entry.name)
-                text += " " * (depth + 1) * 2 + entry.name + "\n"
+                if entry.name != "__pycache__":
+                    print(" " * (depth + 1) * 2 + entry.name)
+                    text += " " * (depth + 1) * 2 + entry.name + "\n"
 
     print_directory_tree(args.files[0])
 
