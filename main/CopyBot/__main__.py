@@ -1,99 +1,62 @@
 import argparse
-import os
-import subprocess
+import sys
+from pathlib import Path
+from typing import List
 
 import pyperclip
+import util
 
-parser = argparse.ArgumentParser()
-parser.add_argument("files", nargs="*")
-parser.add_argument("--git-changes", action="store_true")
-args = parser.parse_args()
+# Constants for directories to ignore during tree traversal
 
 
-def end():
-    print("Done")
-    exit()
+def parse_arguments() -> argparse.Namespace:
+    """Parses and returns command line arguments."""
+    parser = argparse.ArgumentParser(
+        description="Copy file contents or directory trees to the clipboard."
+    )
+    parser.add_argument("files", nargs="*", help="Files or directories to process.")
+    parser.add_argument(
+        "--git-changes", action="store_true", help="Include files with git changes."
+    )
+    return parser.parse_args()
 
 
-if args.git_changes:
+def main() -> None:
+    args = parse_arguments()
 
-    def get_git_changes():
-        try:
-            # Run the git command to get a machine-readable status
-            result = subprocess.run(
-                ["git", "status", "--porcelain", "-u"],
-                capture_output=True,
-                text=True,
-                check=True,
-            )
+    # Convert input strings to modern Path objects
+    file_paths = [Path(f) for f in args.files]
 
-            changed_files = []
+    if args.git_changes:
+        # Assuming util.get_git_changes() returns a list of strings
+        git_files = [Path(f) for f in util.get_git_changes()]
+        file_paths.extend(git_files)
 
-            # Parse the output line by line
-            for line in result.stdout.splitlines():
-                if line:
-                    # The first 2 characters are the status, index 3 onwards is the path
-                    file_path = line[3:]
+    if not file_paths:
+        print("No files or directories specified.")
+        sys.exit(1)
 
-                    # Git wraps paths with spaces in quotes, so we strip them
-                    file_path = file_path.strip('"')
-                    changed_files.append(file_path)
+    result_text = ""
 
-            return changed_files
+    # Mode 1: Single Directory Tree Mode
+    if len(file_paths) == 1 and file_paths[0].is_dir():
+        print(f"Scanning directory tree for: {file_paths[0]}")
+        tree_lines = util.build_directory_tree(file_paths[0])
+        result_text = "\n".join(tree_lines)
+        print(result_text)  # Show the user what was copied
 
-        except subprocess.CalledProcessError as e:
-            print(f"Git command failed: {e}")
-            return []
-        except FileNotFoundError:
-            print("Git is not installed or not found in system PATH.")
-            return []
+    # Mode 2: File Concatenation Mode
+    else:
+        result_text = util.build_file_contents(file_paths)
 
-    args.files.extend(get_git_changes())
+    # Final Execution
+    if result_text:
+        pyperclip.copy(result_text)
+        print("\nSuccessfully copied to clipboard.")
+    else:
+        print("\nNothing to copy.")
 
-if len(args.files) == 1 and os.path.isdir(args.files[0]):
-    text = ""
 
-    def print_directory_tree(path, depth=0):
-        global text
-        if path.endswith("/"):
-            path = path[:-1]
-
-        scan = os.scandir(path)
-        directory_name = os.path.basename(path)
-        print(" " * depth * 2 + directory_name + "/")
-        text += " " * depth * 2 + directory_name + "/\n"
-        for entry in scan:
-            if (
-                entry.is_dir()
-                and not entry.name.startswith(".")
-                and not entry.name == "node_modules"
-                and not entry.name == "__pycache__"
-            ):
-                print_directory_tree(entry.path, depth + 1)
-            else:
-                if entry.name != "__pycache__":
-                    print(" " * (depth + 1) * 2 + entry.name)
-                    text += " " * (depth + 1) * 2 + entry.name + "\n"
-
-    print_directory_tree(args.files[0])
-
-    pyperclip.copy(text)
-    end()
-
-text = ""
-
-for file in args.files:
-    if not os.path.exists(file):
-        print("File does not exist: " + file)
-        continue
-    if not os.path.isfile(file):
-        print("Not a file: " + file)
-        continue
-    text += "===== BEGIN FILE " + file + " =====\n"
-    with open(file, "r") as f:
-        text += f.read()
-    text += "===== END FILE " + file + " =====\n\n"
-    print("Copied " + file)
-
-pyperclip.copy(text)
-end()
+# Standard Python entry point
+if __name__ == "__main__":
+    main()
