@@ -1,62 +1,154 @@
 import argparse
 import sys
 from pathlib import Path
-from typing import List
 
 import pyperclip
-import util
-
-# Constants for directories to ignore during tree traversal
+import CopyBot.util as util
 
 
-def parse_arguments() -> argparse.Namespace:
-    """Parses and returns command line arguments."""
+def handle_tree(args: argparse.Namespace) -> str:
+    """Handles the 'tree' command."""
+    if not args.paths:
+        return "No paths specified for tree generation."
+
+    tree_output = []
+    for path in args.paths:
+        if path.is_dir():
+            print(f"Scanning directory tree for: {path}")
+            lines = util.build_directory_tree(path)
+            tree_output.extend(lines)
+            tree_output.append("")  # Empty line between multiple trees
+        else:
+            print(f"Warning: {path} is not a directory, skipping.", file=sys.stderr)
+
+    result = "\n".join(tree_output).strip()
+    print(result)
+    return result
+
+
+def handle_files(args: argparse.Namespace) -> str:
+    """Handles the 'files' command."""
+    if not args.paths:
+        return "No paths specified for file reading."
+
+    resolved_paths = util.resolve_file_paths(args.paths, args.recursive, args.ext)
+
+    if args.interactive:
+        resolved_paths = util.interactive_filter(resolved_paths)
+
+    if not resolved_paths:
+        return ""
+
+    return util.build_file_contents(resolved_paths)
+
+
+def handle_changes(args: argparse.Namespace) -> str:
+    """Handles the 'changes' command."""
+    changed_files = util.get_git_changes()
+
+    if args.interactive:
+        changed_files = util.interactive_filter(changed_files)
+
+    if not changed_files:
+        print("No uncommitted git changes found or selected.")
+        return ""
+
+    return util.build_file_contents(changed_files)
+
+
+def handle_diff(args: argparse.Namespace) -> str:
+    """Handles the 'diff' command."""
+    changed_files = util.get_git_changes()
+
+    if not changed_files:
+        print("No uncommitted git changes found.")
+        return ""
+
+    if args.interactive:
+        changed_files = util.interactive_filter(changed_files)
+        if not changed_files:
+            return ""
+
+    return util.get_git_diff(changed_files)
+
+
+def setup_parser() -> argparse.ArgumentParser:
+    """Configures and returns the argument parser with subcommands."""
     parser = argparse.ArgumentParser(
         description="Copy file contents or directory trees to the clipboard."
     )
-    parser.add_argument("files", nargs="*", help="Files or directories to process.")
-    parser.add_argument(
-        "--git-changes", action="store_true", help="Include files with git changes."
+
+    # Shared parser to allow the -I flag to be placed anywhere in the command
+    shared_parser = argparse.ArgumentParser(add_help=False)
+    shared_parser.add_argument(
+        "-i",
+        "--interactive",
+        action="store_true",
+        help="Interactively select files before copying.",
     )
-    return parser.parse_args()
+
+    subparsers = parser.add_subparsers(dest="command", required=True, title="Commands")
+
+    # Command: tree (t)
+    tree_parser = subparsers.add_parser(
+        "tree",
+        aliases=["t"],
+        parents=[shared_parser],
+        help="Copy directory tree structure.",
+    )
+    tree_parser.add_argument("paths", type=Path, nargs="+", help="Directories to map.")
+    tree_parser.set_defaults(handler=handle_tree)
+
+    # Command: files (f)
+    files_parser = subparsers.add_parser(
+        "files", aliases=["f"], parents=[shared_parser], help="Copy file contents."
+    )
+    files_parser.add_argument(
+        "paths", type=Path, nargs="+", help="Files or directories to copy."
+    )
+    files_parser.add_argument(
+        "-r",
+        "--recursive",
+        action="store_true",
+        help="Recursively include files in directories.",
+    )
+    files_parser.add_argument(
+        "-e", "--ext", nargs="+", help="Filter by file extensions (e.g., .py .json)"
+    )
+    files_parser.set_defaults(handler=handle_files)
+
+    # Command: changes (c)
+    changes_parser = subparsers.add_parser(
+        "changes",
+        aliases=["c"],
+        parents=[shared_parser],
+        help="Copy contents of all files with git changes.",
+    )
+    changes_parser.set_defaults(handler=handle_changes)
+
+    # Command: diff (d)
+    diff_parser = subparsers.add_parser(
+        "diff", aliases=["d"], parents=[shared_parser], help="Copy git diff output."
+    )
+    diff_parser.set_defaults(handler=handle_diff)
+
+    return parser
 
 
 def main() -> None:
-    args = parse_arguments()
+    parser = setup_parser()
+    args = parser.parse_args()
 
-    # Convert input strings to modern Path objects
-    file_paths = [Path(f) for f in args.files]
+    # Execute the handler associated with the chosen subcommand
+    result_text = args.handler(args)
 
-    if args.git_changes:
-        # Assuming util.get_git_changes() returns a list of strings
-        git_files = [Path(f) for f in util.get_git_changes()]
-        file_paths.extend(git_files)
-
-    if not file_paths:
-        print("No files or directories specified.")
-        sys.exit(1)
-
-    result_text = ""
-
-    # Mode 1: Single Directory Tree Mode
-    if len(file_paths) == 1 and file_paths[0].is_dir():
-        print(f"Scanning directory tree for: {file_paths[0]}")
-        tree_lines = util.build_directory_tree(file_paths[0])
-        result_text = "\n".join(tree_lines)
-        print(result_text)  # Show the user what was copied
-
-    # Mode 2: File Concatenation Mode
-    else:
-        result_text = util.build_file_contents(file_paths)
-
-    # Final Execution
     if result_text:
         pyperclip.copy(result_text)
-        print("\nSuccessfully copied to clipboard.")
+        print(f"Successfully copied {len(result_text)} characters to clipboard.")
     else:
-        print("\nNothing to copy.")
+        print("Nothing to copy.", file=sys.stderr)
+        sys.exit(1)
 
 
-# Standard Python entry point
 if __name__ == "__main__":
     main()
