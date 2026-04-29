@@ -1,10 +1,12 @@
 import argparse
 import os
+import subprocess
 
 import pyperclip
 
 parser = argparse.ArgumentParser()
-parser.add_argument("files", nargs="+")
+parser.add_argument("files", nargs="*")
+parser.add_argument("--git-changes", action="store_true")
 args = parser.parse_args()
 
 
@@ -12,6 +14,41 @@ def end():
     print("Done")
     exit()
 
+
+if args.git_changes:
+
+    def get_git_changes():
+        try:
+            # Run the git command to get a machine-readable status
+            result = subprocess.run(
+                ["git", "status", "--porcelain", "-u"],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+
+            changed_files = []
+
+            # Parse the output line by line
+            for line in result.stdout.splitlines():
+                if line:
+                    # The first 2 characters are the status, index 3 onwards is the path
+                    file_path = line[3:]
+
+                    # Git wraps paths with spaces in quotes, so we strip them
+                    file_path = file_path.strip('"')
+                    changed_files.append(file_path)
+
+            return changed_files
+
+        except subprocess.CalledProcessError as e:
+            print(f"Git command failed: {e}")
+            return []
+        except FileNotFoundError:
+            print("Git is not installed or not found in system PATH.")
+            return []
+
+    args.files.extend(get_git_changes())
 
 if len(args.files) == 1 and os.path.isdir(args.files[0]):
     text = ""
