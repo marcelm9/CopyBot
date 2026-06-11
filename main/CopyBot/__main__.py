@@ -15,7 +15,7 @@ def handle_tree(args: argparse.Namespace) -> str:
     for path in args.paths:
         if path.is_dir():
             print(f"Scanning directory tree for: {path}")
-            lines = util.build_directory_tree(path)
+            lines = util.build_directory_tree(path, include_hidden=args.include_hidden)
             tree_output.extend(lines)
             tree_output.append("")  # Empty line between multiple trees
         else:
@@ -31,7 +31,9 @@ def handle_files(args: argparse.Namespace) -> str:
     if not args.paths:
         return "No paths specified for file reading."
 
-    resolved_paths = util.resolve_file_paths(args.paths, args.recursive, args.ext)
+    resolved_paths = util.resolve_file_paths(
+        args.paths, args.recursive, args.ext, include_hidden=args.include_hidden
+    )
 
     if args.interactive:
         resolved_paths = util.interactive_filter(resolved_paths)
@@ -78,13 +80,20 @@ def setup_parser() -> argparse.ArgumentParser:
         description="Copy file contents or directory trees to the clipboard."
     )
 
-    # Shared parser to allow the -I flag to be placed anywhere in the command
+    # Shared parser to allow flags to be placed anywhere in the command
     shared_parser = argparse.ArgumentParser(add_help=False)
     shared_parser.add_argument(
         "-i",
         "--interactive",
         action="store_true",
         help="Interactively select files before copying.",
+    )
+    shared_parser.add_argument(
+        "-a",
+        "--all",
+        dest="include_hidden",
+        action="store_true",
+        help="Include hidden files and directories (those starting with a dot).",
     )
 
     subparsers = parser.add_subparsers(dest="command", required=True, title="Commands")

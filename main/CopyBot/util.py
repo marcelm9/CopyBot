@@ -88,7 +88,10 @@ def get_git_diff(paths: Optional[List[Path]] = None) -> str:
 
 
 def resolve_file_paths(
-    paths: List[Path], recursive: bool, extensions: Optional[List[str]] = None
+    paths: List[Path],
+    recursive: bool,
+    extensions: Optional[List[str]] = None,
+    include_hidden: bool = False,
 ) -> List[Path]:
     """Resolves a mix of files and directories into a flat list of files."""
     resolved = []
@@ -104,10 +107,15 @@ def resolve_file_paths(
         elif path.is_dir():
             if recursive:
                 for item in path.rglob("*"):
-                    # Check if it's a file, not ignored, and matches extensions
+                    # Check if it's a file and not in IGNORE_DIRS
                     if item.is_file() and not any(
                         part in IGNORE_DIRS for part in item.parts
                     ):
+                        if not include_hidden and any(
+                            part.startswith(".") for part in item.parts
+                        ):
+                            continue
+
                         if not extensions or item.suffix in extensions:
                             resolved.append(item)
             else:
@@ -122,7 +130,10 @@ def resolve_file_paths(
 
 
 def build_directory_tree(
-    path: Path, depth: int = 0, ignore_dirs: Optional[Set[str]] = None
+    path: Path,
+    depth: int = 0,
+    ignore_dirs: Optional[Set[str]] = None,
+    include_hidden: bool = False,
 ) -> List[str]:
     """Recursively builds and returns a list of strings representing a directory tree."""
     if ignore_dirs is None:
@@ -143,11 +154,15 @@ def build_directory_tree(
         return tree_lines
 
     for entry in entries:
-        if entry.name.startswith(".") or entry.name in ignore_dirs:
+        if not include_hidden and entry.name.startswith("."):
+            continue
+        if entry.name in ignore_dirs:
             continue
 
         if entry.is_dir():
-            tree_lines.extend(build_directory_tree(entry, depth + 1, ignore_dirs))
+            tree_lines.extend(
+                build_directory_tree(entry, depth + 1, ignore_dirs, include_hidden)
+            )
         elif entry.is_file():
             tree_lines.append(f"{indent}  {entry.name}")
 

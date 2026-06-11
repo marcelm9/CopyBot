@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "CopyBot"
-version = "0.1.5"
+version = "0.1.6"
 description = ""
 authors = ["marcelm9 <marcel.menzel09@gmail.com>"]
 license = "MIT"
