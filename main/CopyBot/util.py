@@ -179,7 +179,7 @@ def build_file_contents(file_paths: List[Path]) -> str:
             text_blocks.append(
                 f"===== BEGIN FILE {file} =====\n{content}\n===== END FILE {file} =====\n"
             )
-            print(f"Read: {file}")
+            print(f"Read {str(len(content)).ljust(7)}c {file}")
         except UnicodeDecodeError:
             print(
                 f"Warning: Skipping binary or non-UTF-8 file: {file}", file=sys.stderr
