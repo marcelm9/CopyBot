@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "CopyBot"
-version = "0.1.8"
+version = "0.1.9"
 description = ""
 authors = ["marcelm9 <marcel.menzel09@gmail.com>"]
 license = "MIT"
@@ -8,9 +8,10 @@ readme = "README.md"
 packages = [{ include = "CopyBot", from = "main" }]
 
 [tool.poetry.dependencies]
-python = "^3.8"
+python = "^3.9,<4.0"
 pyperclip = "^1.9.0"
 questionary = "^2.1.1"
+rich = "^15.0.0"
 
 [build-system]
 requires = ["poetry-core"]

@@ -41,7 +41,7 @@ def handle_files(args: argparse.Namespace) -> str:
     if not resolved_paths:
         return ""
 
-    return util.build_file_contents(resolved_paths)
+    return util.build_file_contents(resolved_paths, top_n=args.top)
 
 
 def handle_changes(args: argparse.Namespace) -> str:
@@ -55,7 +55,7 @@ def handle_changes(args: argparse.Namespace) -> str:
         print("No uncommitted git changes found or selected.")
         return ""
 
-    return util.build_file_contents(changed_files)
+    return util.build_file_contents(changed_files, top_n=args.top)
 
 
 def handle_diff(args: argparse.Namespace) -> str:
@@ -94,6 +94,14 @@ def setup_parser() -> argparse.ArgumentParser:
         dest="include_hidden",
         action="store_true",
         help="Include hidden files and directories (those starting with a dot).",
+    )
+    # --- ADD THIS NEW ARGUMENT ---
+    shared_parser.add_argument(
+        "-t",
+        "--top",
+        type=int,
+        default=5,
+        help="Number of top files and directories to show in the summary (default: 5).",
     )
 
     subparsers = parser.add_subparsers(dest="command", required=True, title="Commands")
@@ -153,7 +161,7 @@ def main() -> None:
 
     if result_text:
         pyperclip.copy(result_text)
-        print(f"Successfully copied {len(result_text)} characters to clipboard.")
+        print(f"\nSuccessfully copied {len(result_text)} characters to clipboard.")
     else:
         print("Nothing to copy.", file=sys.stderr)
         sys.exit(1)

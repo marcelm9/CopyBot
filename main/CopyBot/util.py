@@ -1,9 +1,12 @@
+import statistics
 import subprocess
 import sys
 from pathlib import Path
 from typing import List, Optional, Set
 
 import questionary
+from rich.console import Console
+from rich.markup import escape
 
 from .constants import IGNORE_DIRS
 
@@ -169,22 +172,131 @@ def build_directory_tree(
     return tree_lines
 
 
-def build_file_contents(file_paths: List[Path]) -> str:
+# Create console instances for standard output and errors
+console = Console()
+err_console = Console(stderr=True)
+
+
+def build_file_contents(file_paths: List[Path], top_n: int = 5) -> str:
     """Reads file contents and formats them into a single string block."""
     text_blocks = []
+    file_contents = []
+    total_chars = 0
 
+    # Step 1: Read all valid files and calculate the total character count
     for file in file_paths:
         try:
             content = file.read_text(encoding="utf-8")
-            text_blocks.append(
-                f"===== BEGIN FILE {file} =====\n{content}\n===== END FILE {file} =====\n"
-            )
-            print(f"Read {str(len(content)).ljust(7)}c {file}")
+            file_contents.append((file, content))
+            total_chars += len(content)
         except UnicodeDecodeError:
-            print(
-                f"Warning: Skipping binary or non-UTF-8 file: {file}", file=sys.stderr
+            err_console.print(
+                f"[bold yellow]Warning:[/bold yellow] Skipping binary or non-UTF-8 file: [cyan]{escape(str(file))}[/cyan]"
             )
         except Exception as e:
-            print(f"Error reading {file}: {e}", file=sys.stderr)
+            err_console.print(
+                f"[bold red]Error reading {escape(str(file))}:[/bold red] {e}"
+            )
+
+    if not file_contents:
+        return ""
+
+    # Step 2: Calculate Mean and Standard Deviation for Files
+    char_counts = [len(content) for _, content in file_contents]
+    if len(char_counts) > 1:
+        mean = statistics.mean(char_counts)
+        stdev = statistics.stdev(char_counts)
+    else:
+        mean = char_counts[0] if char_counts else 0
+        stdev = 0
+
+    # Step 3: Build the output blocks and print ALL file stats
+    for file, content in file_contents:
+        text_blocks.append(
+            f"===== BEGIN FILE {file} =====\n{content}\n===== END FILE {file} =====\n"
+        )
+
+        char_count = len(content)
+        percentage = (char_count / total_chars * 100) if total_chars > 0 else 0
+
+        if stdev > 0 and char_count >= mean + 2 * stdev:
+            color = "bold red"
+        elif stdev > 0 and char_count >= mean + 1 * stdev:
+            color = "yellow"
+        elif char_count >= mean:
+            color = "white"
+        else:
+            color = "green"
+
+        safe_path = escape(str(file))
+        console.print(
+            f"[dim]Read[/dim] "
+            f"[{color}]{char_count:7}[/{color}] "
+            f"([{color}]{percentage:5.1f}%[/{color}]) "
+            f"[white]{safe_path}[/white]"
+        )
+
+    # Step 4: Print Summary (Biggest Files & Biggest Directories)
+    console.print("\n[bold white]--- Summary ---[/bold white]")
+
+    # --- Top Files ---
+    console.print(f"[bold cyan]Biggest Files (Top {top_n}):[/bold cyan]")
+    sorted_files = sorted(file_contents, key=lambda x: len(x[1]), reverse=True)
+
+    for file, content in sorted_files[:top_n]:  # <--- Updated
+        char_count = len(content)
+        percentage = (char_count / total_chars * 100) if total_chars > 0 else 0
+
+        if stdev > 0 and char_count >= mean + 2 * stdev:
+            color = "bold red"
+        elif stdev > 0 and char_count >= mean + 1 * stdev:
+            color = "yellow"
+        elif char_count >= mean:
+            color = "white"
+        else:
+            color = "green"
+
+        safe_path = escape(str(file))
+        console.print(
+            f"  [{color}]{char_count:7}[/{color}] "
+            f"([{color}]{percentage:5.1f}%[/{color}]) "
+            f"[white]{safe_path}[/white]"
+        )
+
+    # --- Top Directories ---
+    console.print(f"\n[bold cyan]Biggest Directories (Top {top_n}):[/bold cyan]")
+    dir_counts = {}
+    for file, content in file_contents:
+        parent = file.parent
+        dir_counts[parent] = dir_counts.get(parent, 0) + len(content)
+
+    d_sizes = list(dir_counts.values())
+    if len(d_sizes) > 1:
+        d_mean = statistics.mean(d_sizes)
+        d_stdev = statistics.stdev(d_sizes)
+    else:
+        d_mean = d_sizes[0] if d_sizes else 0
+        d_stdev = 0
+
+    sorted_dirs = sorted(dir_counts.items(), key=lambda x: x[1], reverse=True)
+
+    for directory, char_count in sorted_dirs[:top_n]:  # <--- Updated
+        percentage = (char_count / total_chars * 100) if total_chars > 0 else 0
+
+        if d_stdev > 0 and char_count >= d_mean + 2 * d_stdev:
+            color = "bold red"
+        elif d_stdev > 0 and char_count >= d_mean + 1 * d_stdev:
+            color = "yellow"
+        elif char_count >= d_mean:
+            color = "white"
+        else:
+            color = "green"
+
+        safe_dir = escape(str(directory))
+        console.print(
+            f"  [{color}]{char_count:7}[/{color}] "
+            f"([{color}]{percentage:5.1f}%[/{color}]) "
+            f"[white]{safe_dir}/[/white]"
+        )
 
     return "\n".join(text_blocks)
