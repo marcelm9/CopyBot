@@ -100,8 +100,11 @@ def handle_apply(args: argparse.Namespace) -> None:
             print("No files selected to apply.", file=sys.stderr)
             sys.exit(1)
 
-    applied_count = util.apply_file_blocks(file_blocks)
-    print(f"\nSuccessfully applied changes to {applied_count} file(s).")
+    applied_count, unchanged_count = util.apply_file_blocks(file_blocks)
+    print(
+        f"\nSuccessfully applied changes to {applied_count} file(s) "
+        f"({unchanged_count} unchanged)."
+    )
 
 
 def setup_parser() -> argparse.ArgumentParser:

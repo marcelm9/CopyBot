@@ -3,7 +3,7 @@ import statistics
 import subprocess
 import sys
 from pathlib import Path
-from typing import Dict, List, Optional, Set
+from typing import Dict, List, Optional, Set, Tuple
 
 import questionary
 from rich.console import Console
@@ -318,19 +318,37 @@ def parse_file_blocks(text: str) -> Dict[Path, str]:
     return parsed_files
 
 
-def apply_file_blocks(file_blocks: Dict[Path, str]) -> int:
-    """Writes parsed file contents to disk, creating parent directories and files if needed."""
+def apply_file_blocks(file_blocks: Dict[Path, str]) -> Tuple[int, int]:
+    """Writes parsed file contents to disk, skipping unchanged files and reporting status per file.
+
+    Returns a tuple of (applied_count, unchanged_count).
+    """
     applied_count = 0
+    unchanged_count = 0
 
     for file_path, content in file_blocks.items():
         try:
+            safe_path = escape(str(file_path))
             existed = file_path.exists()
+
+            if existed:
+                try:
+                    existing_content = file_path.read_text(encoding="utf-8")
+                    if existing_content == content:
+                        console.print(
+                            f"[dim]Unchanged[/dim] [white]{safe_path}[/white] "
+                            f"[dim](no changes)[/dim]"
+                        )
+                        unchanged_count += 1
+                        continue
+                except UnicodeDecodeError:
+                    pass
+
             file_path.parent.mkdir(parents=True, exist_ok=True)
             file_path.write_text(content, encoding="utf-8")
 
             action = "Updated" if existed else "Created"
             color = "green" if existed else "cyan"
-            safe_path = escape(str(file_path))
 
             console.print(
                 f"[{color}]{action}[/{color}] [white]{safe_path}[/white] "
@@ -342,4 +360,4 @@ def apply_file_blocks(file_blocks: Dict[Path, str]) -> int:
                 f"[bold red]Error writing {escape(str(file_path))}:[/bold red] {e}"
             )
 
-    return applied_count
+    return applied_count, unchanged_count
