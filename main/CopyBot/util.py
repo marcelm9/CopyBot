@@ -1,8 +1,9 @@
+import re
 import statistics
 import subprocess
 import sys
 from pathlib import Path
-from typing import List, Optional, Set
+from typing import Dict, List, Optional, Set
 
 import questionary
 from rich.console import Console
@@ -243,7 +244,7 @@ def build_file_contents(file_paths: List[Path], top_n: int = 5) -> str:
     console.print(f"[bold cyan]Biggest Files (Top {top_n}):[/bold cyan]")
     sorted_files = sorted(file_contents, key=lambda x: len(x[1]), reverse=True)
 
-    for file, content in sorted_files[:top_n]:  # <--- Updated
+    for file, content in sorted_files[:top_n]:
         char_count = len(content)
         percentage = (char_count / total_chars * 100) if total_chars > 0 else 0
 
@@ -280,7 +281,7 @@ def build_file_contents(file_paths: List[Path], top_n: int = 5) -> str:
 
     sorted_dirs = sorted(dir_counts.items(), key=lambda x: x[1], reverse=True)
 
-    for directory, char_count in sorted_dirs[:top_n]:  # <--- Updated
+    for directory, char_count in sorted_dirs[:top_n]:
         percentage = (char_count / total_chars * 100) if total_chars > 0 else 0
 
         if d_stdev > 0 and char_count >= d_mean + 2 * d_stdev:
@@ -300,3 +301,45 @@ def build_file_contents(file_paths: List[Path], top_n: int = 5) -> str:
         )
 
     return "\n".join(text_blocks)
+
+
+FILE_BLOCK_PATTERN = re.compile(
+    r"^===== BEGIN FILE (?P<path>.+?) =====\r?\n(?P<content>.*?)\r?\n===== END FILE (?P=path) =====[ \t]*$",
+    re.MULTILINE | re.DOTALL,
+)
+
+
+def parse_file_blocks(text: str) -> Dict[Path, str]:
+    """Parses '===== BEGIN FILE <path> =====' blocks from text into a path-to-content mapping."""
+    parsed_files: Dict[Path, str] = {}
+    for match in FILE_BLOCK_PATTERN.finditer(text):
+        file_path = Path(match.group("path").strip())
+        parsed_files[file_path] = match.group("content")
+    return parsed_files
+
+
+def apply_file_blocks(file_blocks: Dict[Path, str]) -> int:
+    """Writes parsed file contents to disk, creating parent directories and files if needed."""
+    applied_count = 0
+
+    for file_path, content in file_blocks.items():
+        try:
+            existed = file_path.exists()
+            file_path.parent.mkdir(parents=True, exist_ok=True)
+            file_path.write_text(content, encoding="utf-8")
+
+            action = "Updated" if existed else "Created"
+            color = "green" if existed else "cyan"
+            safe_path = escape(str(file_path))
+
+            console.print(
+                f"[{color}]{action}[/{color}] [white]{safe_path}[/white] "
+                f"[dim]({len(content)} chars)[/dim]"
+            )
+            applied_count += 1
+        except Exception as e:
+            err_console.print(
+                f"[bold red]Error writing {escape(str(file_path))}:[/bold red] {e}"
+            )
+
+    return applied_count

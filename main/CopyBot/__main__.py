@@ -2,8 +2,8 @@ import argparse
 import sys
 from pathlib import Path
 
-import pyperclip
 import CopyBot.util as util
+import pyperclip
 
 
 def handle_tree(args: argparse.Namespace) -> str:
@@ -74,6 +74,36 @@ def handle_diff(args: argparse.Namespace) -> str:
     return util.get_git_diff(changed_files)
 
 
+def handle_apply(args: argparse.Namespace) -> None:
+    """Handles the 'apply' command by reading file blocks from the clipboard and writing them."""
+    clipboard_text = pyperclip.paste()
+    if not clipboard_text:
+        print("Clipboard is empty.", file=sys.stderr)
+        sys.exit(1)
+
+    file_blocks = util.parse_file_blocks(clipboard_text)
+    if not file_blocks:
+        print(
+            "No valid '===== BEGIN FILE <path> =====' blocks found in clipboard.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+    if args.interactive:
+        selected_paths = set(util.interactive_filter(list(file_blocks.keys())))
+        file_blocks = {
+            path: content
+            for path, content in file_blocks.items()
+            if path in selected_paths
+        }
+        if not file_blocks:
+            print("No files selected to apply.", file=sys.stderr)
+            sys.exit(1)
+
+    applied_count = util.apply_file_blocks(file_blocks)
+    print(f"\nSuccessfully applied changes to {applied_count} file(s).")
+
+
 def setup_parser() -> argparse.ArgumentParser:
     """Configures and returns the argument parser with subcommands."""
     parser = argparse.ArgumentParser(
@@ -86,7 +116,7 @@ def setup_parser() -> argparse.ArgumentParser:
         "-i",
         "--interactive",
         action="store_true",
-        help="Interactively select files before copying.",
+        help="Interactively select files before copying or applying.",
     )
     shared_parser.add_argument(
         "-a",
@@ -95,7 +125,6 @@ def setup_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Include hidden files and directories (those starting with a dot).",
     )
-    # --- ADD THIS NEW ARGUMENT ---
     shared_parser.add_argument(
         "-t",
         "--top",
@@ -149,6 +178,15 @@ def setup_parser() -> argparse.ArgumentParser:
     )
     diff_parser.set_defaults(handler=handle_diff)
 
+    # Command: apply (a)
+    apply_parser = subparsers.add_parser(
+        "apply",
+        aliases=["a"],
+        parents=[shared_parser],
+        help="Apply file changes from clipboard blocks.",
+    )
+    apply_parser.set_defaults(handler=handle_apply)
+
     return parser
 
 
@@ -158,6 +196,10 @@ def main() -> None:
 
     # Execute the handler associated with the chosen subcommand
     result_text = args.handler(args)
+
+    # Commands like 'apply' perform side effects and return None
+    if args.command in ("apply", "a"):
+        return
 
     if result_text:
         pyperclip.copy(result_text)
