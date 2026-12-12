@@ -84,7 +84,7 @@ def handle_apply(args: argparse.Namespace) -> None:
     file_blocks = util.parse_file_blocks(clipboard_text)
     if not file_blocks:
         print(
-            "No valid '===== BEGIN FILE <path> =====' blocks found in clipboard.",
+            "No valid '===== BEGIN [FILE] <path> =====' blocks found in clipboard.",
             file=sys.stderr,
         )
         sys.exit(1)

@@ -304,13 +304,13 @@ def build_file_contents(file_paths: List[Path], top_n: int = 5) -> str:
 
 
 FILE_BLOCK_PATTERN = re.compile(
-    r"^===== BEGIN FILE (?P<path>.+?) =====\r?\n(?P<content>.*?)\r?\n===== END FILE (?P=path) =====[ \t]*$",
+    r"^===== BEGIN (?P<prefix>(?:FILE )?)(?P<path>.+?) =====[ \t]*\r?\n(?P<content>.*?)\r?\n===== END (?P=prefix)(?P=path) =====[ \t]*$",
     re.MULTILINE | re.DOTALL,
 )
 
 
 def parse_file_blocks(text: str) -> Dict[Path, str]:
-    """Parses '===== BEGIN FILE <path> =====' blocks from text into a path-to-content mapping."""
+    """Parses '===== BEGIN [FILE] <path> =====' blocks from text into a path-to-content mapping."""
     parsed_files: Dict[Path, str] = {}
     for match in FILE_BLOCK_PATTERN.finditer(text):
         file_path = Path(match.group("path").strip())
