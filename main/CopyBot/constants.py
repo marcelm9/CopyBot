@@ -11,3 +11,7 @@ IGNORE_DIRS: Set[str] = {
     "build",
     "dist",
 }
+
+IGNORE_FILES: Set[str] = {
+    "uv.lock"
+}

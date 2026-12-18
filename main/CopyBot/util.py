@@ -9,7 +9,7 @@ import questionary
 from rich.console import Console
 from rich.markup import escape
 
-from .constants import IGNORE_DIRS
+from .constants import IGNORE_DIRS, IGNORE_FILES
 
 
 def interactive_filter(paths: List[Path]) -> List[Path]:
@@ -106,7 +106,9 @@ def resolve_file_paths(
 
     for path in paths:
         if path.is_file():
-            if not extensions or path.suffix in extensions:
+            if (
+                not extensions or path.suffix in extensions
+            ) and path.name not in IGNORE_FILES:
                 resolved.append(path)
         elif path.is_dir():
             if recursive:
