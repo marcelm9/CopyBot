@@ -12,6 +12,4 @@ IGNORE_DIRS: Set[str] = {
     "dist",
 }
 
-IGNORE_FILES: Set[str] = {
-    "uv.lock"
-}
+IGNORE_FILES: Set[str] = {"uv.lock"}

@@ -56,7 +56,7 @@ def get_git_changes() -> List[Path]:
             file_path_str = line[3:].strip('"')
             path = Path(file_path_str)
 
-            if path.exists() and path.is_file():
+            if path.exists() and path.is_file() and path.name not in IGNORE_FILES:
                 changed_files.append(path)
 
         return changed_files
@@ -113,9 +113,11 @@ def resolve_file_paths(
         elif path.is_dir():
             if recursive:
                 for item in path.rglob("*"):
-                    # Check if it's a file and not in IGNORE_DIRS
-                    if item.is_file() and not any(
-                        part in IGNORE_DIRS for part in item.parts
+                    # Check if it's a file and not in IGNORE_DIRS or IGNORE_FILES
+                    if (
+                        item.is_file()
+                        and item.name not in IGNORE_FILES
+                        and not any(part in IGNORE_DIRS for part in item.parts)
                     ):
                         if not include_hidden and any(
                             part.startswith(".") for part in item.parts
